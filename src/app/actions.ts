@@ -259,3 +259,19 @@ export async function logUserEdit(logData: TablesInsert<'user_edit_logs'>) {
     const supabase = createSupabaseAdminClient();
     await supabase.from('user_edit_logs').insert(logData);
 }
+
+export async function getAllUserEditLogs() {
+    const supabase = createSupabaseAdminClient();
+    return supabase
+        .from('user_edit_logs')
+        .select('*, editor:editor_user_id(display_name), target:target_user_id(display_name)')
+        .order('created_at', { ascending: false });
+}
+
+export async function getAllDailyLogoutLogs() {
+    const supabase = createSupabaseAdminClient();
+    return supabase
+        .from('daily_logout_logs')
+        .select('*')
+        .order('executed_at', { ascending: false });
+}
