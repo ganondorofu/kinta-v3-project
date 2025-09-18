@@ -17,7 +17,6 @@ import { Icons } from "@/components/icons";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
-import { usePathname } from "next/navigation";
 import DashboardNav from "./_components/DashboardNav";
 
 async function UserProfile({ user }: { user: any }) {
