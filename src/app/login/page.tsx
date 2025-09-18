@@ -11,14 +11,6 @@ export default function LoginPage() {
     const searchParams = useSearchParams();
     const error = searchParams.get('error');
 
-    const handleLogin = async () => {
-        const { error } = await signInWithDiscord();
-        if (error) {
-            // This toast is for client-side feedback, you can customize it
-            alert(`Login failed: ${error.message}`);
-        }
-    }
-
     return (
         <main className="w-full h-screen flex flex-col items-center justify-center bg-background p-4">
             <div className="w-full max-w-sm text-center">
@@ -36,12 +28,12 @@ export default function LoginPage() {
                     </Alert>
                 )}
                 
-                <div className="mt-8">
-                    <Button onClick={handleLogin} className="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white" size="lg">
+                <form action={signInWithDiscord} className="mt-8">
+                    <Button type="submit" className="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white" size="lg">
                         <Icons.Discord className="w-5 h-5 mr-2" />
                         Discordでログイン
                     </Button>
-                </div>
+                </form>
 
                 <p className="text-xs text-muted-foreground mt-4">
                     アクセスするには管理者から招待されたDiscordアカウントが必要です。
