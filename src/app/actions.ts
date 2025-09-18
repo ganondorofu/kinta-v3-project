@@ -4,6 +4,7 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/sup
 import { Database, Tables, TablesInsert, TablesUpdate } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
 type UserWithTeam = Tables<'users'> & { teams: Tables<'teams'> | null };
 
@@ -151,14 +152,22 @@ export async function completeRegistration(
 
 export async function signInWithDiscord() {
     const supabase = createSupabaseServerClient();
+    const origin = `${process.env.NEXT_PUBLIC_APP_URL}`;
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'discord',
         options: {
-            redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
+            redirectTo: `${origin}/auth/callback`,
         },
     });
 
-    return { data, error };
+    if (error) {
+        console.error('Sign in with Discord error:', error);
+        return redirect('/login?error=Could not authenticate with Discord.');
+    }
+
+    if (data.url) {
+        redirect(data.url);
+    }
 }
 
 
