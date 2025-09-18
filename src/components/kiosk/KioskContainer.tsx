@@ -46,7 +46,7 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
   // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   useEffect(() => {
     // Focus input on idle state
-    if (kioskState === 'idle') {
+    if (kioskState === 'idle' || kioskState === 'error') {
       inputRef.current?.focus();
     }
 
