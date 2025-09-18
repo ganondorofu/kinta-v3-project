@@ -14,7 +14,8 @@ export default function LoginPage() {
     const handleLogin = async () => {
         const { error } = await signInWithDiscord();
         if (error) {
-            console.error("Login failed:", error.message);
+            // This toast is for client-side feedback, you can customize it
+            alert(`Login failed: ${error.message}`);
         }
     }
 
@@ -35,12 +36,12 @@ export default function LoginPage() {
                     </Alert>
                 )}
                 
-                <form action={handleLogin} className="mt-8">
-                    <Button type="submit" className="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white" size="lg">
+                <div className="mt-8">
+                    <Button onClick={handleLogin} className="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white" size="lg">
                         <Icons.Discord className="w-5 h-5 mr-2" />
                         Discordでログイン
                     </Button>
-                </form>
+                </div>
 
                 <p className="text-xs text-muted-foreground mt-4">
                     アクセスするには管理者から招待されたDiscordアカウントが必要です。
