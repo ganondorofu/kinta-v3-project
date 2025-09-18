@@ -127,9 +127,17 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!inputValue.trim()) return;
+    if (kioskState !== 'idle' && kioskState !== 'input' && kioskState !== 'register') return;
 
-    if (kioskState === 'register' || (kioskState === 'input' && message === '新規カード登録')) {
-      const result = await createTempRegistration(inputValue);
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+
+    const currentKioskState = kioskState;
+    const currentMessage = message;
+    const currentInputValue = inputValue;
+    setInputValue(''); 
+
+    if (currentKioskState === 'register' || (currentKioskState === 'input' && currentMessage === '新規カード登録')) {
+      const result = await createTempRegistration(currentInputValue);
       if (result.success && result.token) {
         setQrToken(result.token);
         setQrExpiry(Date.now() + 30 * 60 * 1000);
@@ -140,7 +148,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         startResetTimer();
       }
     } else {
-      const result = await recordAttendance(inputValue);
+      const result = await recordAttendance(currentInputValue);
       if (result.success && result.user) {
         setKioskState('success');
         const teamName = teams.find(t => t.id === result.user.team_id)?.name || '未設定';
@@ -154,7 +162,6 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         startResetTimer();
       }
     }
-    setInputValue('');
   };
   
   const QrTimer = () => {
