@@ -1,6 +1,9 @@
-import KioskClient from '@/components/kiosk/KioskClient';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { Database } from '@/lib/types';
+import dynamic from 'next/dynamic';
+
+const KioskClient = dynamic(() => import('@/components/kiosk/KioskClient'), { ssr: false });
+
 
 export const dynamic = 'force-dynamic';
 
