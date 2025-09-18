@@ -152,7 +152,8 @@ export async function completeRegistration(
 
 export async function signInWithDiscord() {
     const supabase = createSupabaseServerClient();
-    const origin = `${process.env.NEXT_PUBLIC_APP_URL}`;
+    const origin = process.env.NEXT_PUBLIC_APP_URL;
+
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'discord',
         options: {
