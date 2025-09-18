@@ -5,7 +5,6 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { recordAttendance, createTempRegistration } from '@/app/actions';
 import { Database } from '@/lib/types';
 import Clock from './Clock';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, CheckCircle2, XCircle, UserPlus, QrCode, Wifi, WifiOff } from 'lucide-react';
 import Image from 'next/image';
 
@@ -13,7 +12,6 @@ type KioskState = 'idle' | 'input' | 'success' | 'error' | 'register' | 'qr' | '
 type Announcement = Database['public']['Tables']['announcements']['Row'] | null;
 type Team = Database['public']['Tables']['teams']['Row'];
 
-const FADE_DURATION = 0.5;
 const AUTO_RESET_DELAY = 5000; // 5 seconds
 
 export default function KioskClient({ initialAnnouncement, teams }: { initialAnnouncement: Announcement, teams: Team[] }) {
@@ -21,7 +19,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
   const [message, setMessage] = useState('');
   const [subMessage, setSubMessage] = useState('');
   const [inputValue, setInputValue] = useState('');
-  const [qrToken, setQrToken] = useState<string | null>(null);
+  const [qrToken, setQrToken]_useState<string | null>(null);
   const [qrExpiry, setQrExpiry] = useState<number>(0);
   const [announcement, setAnnouncement] = useState(initialAnnouncement);
   const [isOnline, setIsOnline] = useState(true);
@@ -62,6 +60,8 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         }
         return;
       }
+      
+      if (kioskState === 'processing') return;
 
       if (e.key === 'Escape') {
         resetToIdle();
@@ -91,7 +91,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         clearTimeout(resetTimerRef.current);
       }
     };
-  }, [resetToIdle]);
+  }, [resetToIdle, kioskState]);
   
   useEffect(() => {
     const qrChannel = supabase
@@ -305,18 +305,9 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
           className="opacity-0 absolute w-0 h-0"
         />
       </form>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={kioskState}
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          transition={{ duration: FADE_DURATION }}
-          className="w-full h-full flex flex-col items-center justify-center"
-        >
-          {renderState()}
-        </motion.div>
-      </AnimatePresence>
+      <div className="w-full h-full flex flex-col items-center justify-center">
+        {renderState()}
+      </div>
     </div>
   );
 }
