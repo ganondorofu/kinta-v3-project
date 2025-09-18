@@ -240,10 +240,12 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
           <div className="flex flex-col items-center justify-between h-full w-full py-8">
             <div className="w-full flex justify-between items-center px-8 text-xl">
               <h1 className="font-bold">STEM研究部 勤怠管理システム</h1>
-              <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm ${isOnline ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}`}>
-                {isOnline ? <Wifi size={16}/> : <WifiOff size={16}/>}
-                <span>{isOnline ? 'オンライン' : 'オフライン'}</span>
-              </div>
+               {isOnline !== undefined && (
+                <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm ${isOnline ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}`}>
+                  {isOnline ? <Wifi size={16}/> : <WifiOff size={16}/>}
+                  <span>{isOnline ? 'オンライン' : 'オフライン'}</span>
+                </div>
+              )}
             </div>
 
             {announcement && (
@@ -299,3 +301,5 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     </div>
   );
 }
+
+    
