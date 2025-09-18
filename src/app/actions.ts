@@ -1,8 +1,9 @@
 'use server';
 
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server';
-import { Database, Tables, TablesInsert } from '@/lib/types';
+import { Database, Tables, TablesInsert, TablesUpdate } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 
 type UserWithTeam = Tables<'users'> & { teams: Tables<'teams'> | null };
 
@@ -120,7 +121,7 @@ export async function completeRegistration(
 
   const userData: TablesInsert<'users'> = {
     id: user.id,
-    display_name: formData.displayName,
+    display_name: `${formData.displayName}#${Math.floor(1000 + Math.random() * 9000)}`,
     discord_id: user.user_metadata.provider_id,
     generation: formData.generation,
     team_id: formData.teamId,
@@ -134,9 +135,6 @@ export async function completeRegistration(
   if (insertUserError) {
     console.error("Error inserting user:", insertUserError);
     if(insertUserError.code === '23505') { // unique violation
-      if (insertUserError.details.includes('display_name')) {
-        return { success: false, message: "この表示名は既に使用されています。" };
-      }
       if (insertUserError.details.includes('discord_id')) {
         return { success: false, message: "このDiscordアカウントは既に登録されています。" };
       }
@@ -147,6 +145,7 @@ export async function completeRegistration(
   await adminSupabase.from('temp_registrations').update({ is_used: true }).eq('id', tempReg.id);
 
   revalidatePath('/admin');
+  revalidatePath('/register');
   return { success: true, message: "登録が完了しました！" };
 }
 
@@ -160,4 +159,103 @@ export async function signInWithDiscord() {
     });
 
     return { data, error };
+}
+
+
+export async function signOut() {
+    const cookieStore = cookies();
+    const supabase = await createSupabaseServerClient();
+    await supabase.auth.signOut();
+    revalidatePath('/', 'layout');
+    return;
+}
+
+export async function getMonthlyAttendance(userId: string, month: Date) {
+  const supabase = await createSupabaseServerClient();
+  const { startOfMonth, endOfMonth } = {
+    startOfMonth: new Date(month.getFullYear(), month.getMonth(), 1),
+    endOfMonth: new Date(month.getFullYear(), month.getMonth() + 1, 0)
+  };
+  
+  const { data, error } = await supabase
+    .from('attendances')
+    .select('date, type')
+    .eq('user_id', userId)
+    .gte('date', startOfMonth.toISOString().split('T')[0])
+    .lte('date', endOfMonth.toISOString().split('T')[0])
+    .order('timestamp', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching monthly attendance:', error);
+    return [];
+  }
+
+  // Aggregate by date
+  const dailyStatus: Record<string, 'in' | 'out' | 'mixed'> = {};
+  data.forEach(att => {
+    const date = att.date;
+    dailyStatus[date] = att.type as 'in' | 'out';
+  });
+
+  return Object.keys(dailyStatus).map(date => ({
+    date,
+    status: dailyStatus[date]
+  }));
+}
+
+// Admin actions
+export async function getAllUsers() {
+    const supabase = await createSupabaseAdminClient();
+    return supabase.from('users').select('*, teams(id, name)');
+}
+
+export async function getAllTeams() {
+    const supabase = await createSupabaseAdminClient();
+    return supabase.from('teams').select('*');
+}
+
+export async function updateUser(userId: string, data: TablesUpdate<'users'>) {
+    const supabase = await createSupabaseAdminClient();
+    const { error } = await supabase.from('users').update(data).eq('id', userId);
+    if(error) return { success: false, message: error.message };
+    revalidatePath('/admin');
+    return { success: true, message: 'ユーザー情報を更新しました。' };
+}
+
+export async function getAllAnnouncements() {
+    const supabase = await createSupabaseAdminClient();
+    return supabase.from('announcements').select('*, users(display_name)').order('created_at', { ascending: false });
+}
+
+export async function createAnnouncement(data: TablesInsert<'announcements'>) {
+    const supabase = await createSupabaseAdminClient();
+    const { error } = await supabase.from('announcements').insert(data);
+    if(error) return { success: false, message: error.message };
+    revalidatePath('/admin');
+    return { success: true, message: 'お知らせを作成しました。'};
+}
+
+export async function updateAnnouncement(id: string, data: TablesUpdate<'announcements'>) {
+    const supabase = await createSupabaseAdminClient();
+    if(data.is_current) {
+        await supabase.from('announcements').update({ is_current: false }).eq('is_current', true);
+    }
+    const { error } = await supabase.from('announcements').update(data).eq('id', id);
+    if(error) return { success: false, message: error.message };
+    revalidatePath('/admin');
+    revalidatePath('/');
+    return { success: true, message: 'お知らせを更新しました。'};
+}
+
+export async function deleteAnnouncement(id: string) {
+    const supabase = await createSupabaseAdminClient();
+    const { error } = await supabase.from('announcements').update({ is_active: false }).eq('id', id);
+    if(error) return { success: false, message: error.message };
+    revalidatePath('/admin');
+    return { success: true, message: 'お知らせを削除しました。' };
+}
+
+export async function logUserEdit(logData: TablesInsert<'user_edit_logs'>) {
+    const supabase = await createSupabaseAdminClient();
+    await supabase.from('user_edit_logs').insert(logData);
 }

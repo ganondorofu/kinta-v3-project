@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { BarChart, Calendar, Clock, Percent } from "lucide-react";
+import { BarChart, Calendar as CalendarIcon, Clock, Percent } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -12,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { format, formatDistanceToNow } from "date-fns";
 import { ja } from "date-fns/locale";
+import AttendanceCalendar from "./_components/AttendanceCalendar";
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser();
 
     const { data: profile } = await supabase.from('users').select('*, teams(name)').eq('id', user!.id).single();
-    const { data: attendances, error } = await supabase.from('attendances').select('*').eq('user_id', user!.id).order('timestamp', { ascending: false }).limit(10);
+    const { data: attendances, error } = await supabase.from('attendances').select('*').eq('user_id', user!.id).order('timestamp', { ascending: false }).limit(5);
     const { data: stats } = await supabase.from('attendances').select('type').eq('user_id', user!.id);
     
     const totalIn = stats?.filter(s => s.type === 'in').length || 0;
@@ -44,7 +45,7 @@ export default async function DashboardPage() {
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">総出勤日数</CardTitle>
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{totalIn}日</div>
@@ -81,6 +82,7 @@ export default async function DashboardPage() {
                 </CardContent>
             </Card>
       </div>
+      <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
             <CardTitle>最近の出退勤記録</CardTitle>
@@ -114,6 +116,15 @@ export default async function DashboardPage() {
             </Table>
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>出勤カレンダー</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AttendanceCalendar userId={user!.id} />
+        </CardContent>
+      </Card>
+      </div>
     </div>
   );
 }

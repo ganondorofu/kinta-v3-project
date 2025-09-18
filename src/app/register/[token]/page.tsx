@@ -2,7 +2,7 @@ import { getTempRegistration, completeRegistration, signInWithDiscord } from '@/
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icons } from '@/components/icons';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { format } from 'date-fns';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { Label } from '@/components/ui/label';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ async function RegisterForm({ token, teams }: { token: string, teams: any[] }) {
       <div>
         <Label htmlFor="displayName">表示名</Label>
         <Input id="displayName" name="displayName" placeholder="例: Yamada Taro" required />
-        <p className="text-xs text-muted-foreground mt-1">他の人から見える名前です。後から変更できます。</p>
+        <p className="text-xs text-muted-foreground mt-1">他の人から見える名前です。後から変更・重複可能です。</p>
       </div>
       <div>
         <Label htmlFor="generation">期生</Label>
@@ -62,6 +63,7 @@ export default async function RegisterPage({ params }: { params: { token: string
   const { data: { session } } = await createSupabaseServerClient();
   
   const tempReg = await getTempRegistration(params.token);
+
   if (!tempReg || tempReg.is_used || new Date(tempReg.expires_at) < new Date()) {
     return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4">
@@ -89,16 +91,35 @@ export default async function RegisterPage({ params }: { params: { token: string
   if(user) {
     const { data: existingProfile } = await supabase.from('users').select('id').eq('id', user.id).single();
     if (existingProfile) {
+        const { data: fullProfile } = await supabase.from('users').select('*, teams(name)').eq('id', user.id).single();
+
         return (
             <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4">
                 <Card className="w-full max-w-md">
                     <CardHeader className="items-center text-center">
                         <Icons.CheckCircle2 className="w-16 h-16 text-green-500 mb-4" />
-                        <CardTitle className="text-2xl">登録済みです</CardTitle>
-                        <CardDescription>このDiscordアカウントは既に登録されています。</CardDescription>
+                        <CardTitle className="text-2xl">登録が完了しました！</CardTitle>
+                        <CardDescription>これでカードが使用可能になりました。</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <Button asChild className="w-full"><a href="/dashboard">ダッシュボードへ</a></Button>
+                    <CardContent className='space-y-4'>
+                        <Card className='bg-muted/50'>
+                           <CardContent className='p-4 space-y-2'>
+                                <div className="flex justify-between items-center">
+                                    <span className='font-semibold'>👤 表示ユーザー名</span>
+                                    <span>{fullProfile?.display_name}</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className='font-semibold'>🏷️ 班・期生</span>
+                                    <span>{fullProfile?.teams?.name}・{fullProfile?.generation}期生</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className='font-semibold'>📇 カードID</span>
+                                    <span className='font-mono'>{fullProfile?.card_id.slice(0,3)}...{fullProfile?.card_id.slice(-4)}</span>
+                                </div>
+                           </CardContent>
+                        </Card>
+                        <Button asChild className="w-full"><Link href="/dashboard">ダッシュボードへ</Link></Button>
+                        <p className='text-center text-muted-foreground text-sm'>カードリーダーで打刻してください。</p>
                     </CardContent>
                 </Card>
             </div>

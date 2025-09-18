@@ -39,6 +39,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     setMessage('');
     setSubMessage('');
     setQrToken(null);
+    inputRef.current?.focus();
   }, []);
 
   const startResetTimer = useCallback(() => {
@@ -58,6 +59,12 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
     // Keydown listener
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+        if (e.key === 'Escape') {
+          (document.activeElement as HTMLElement).blur();
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         resetToIdle();
       } else if (e.key === '/' && kioskState === 'idle') {
@@ -65,6 +72,8 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         setKioskState('register');
         setMessage('新規カード登録');
         setSubMessage('登録したいカードをタッチしてください');
+      } else if (kioskState === 'idle' || kioskState === 'register' || kioskState === 'input') {
+        inputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -85,8 +94,8 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'temp_registrations', filter: `qr_token=eq.${qrToken}`},
         (payload) => {
-          if (payload.new.accessed_at && kioskState === 'qr') {
-             resetToIdle();
+          if (payload.new.is_used && kioskState === 'qr') {
+            resetToIdle();
           }
         }
       ).subscribe();
@@ -110,7 +119,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(e.target.value);
-    if(kioskState === 'idle' || kioskState === 'input') {
+    if(kioskState === 'idle' || kioskState === 'input' || kioskState === 'register') {
         setKioskState('input');
     }
   };
@@ -119,7 +128,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     e.preventDefault();
     if (!inputValue.trim()) return;
 
-    if (kioskState === 'register') {
+    if (kioskState === 'register' || (kioskState === 'input' && message === '新規カード登録')) {
       const result = await createTempRegistration(inputValue);
       if (result.success && result.token) {
         setQrToken(result.token);
@@ -214,13 +223,13 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
             </div>
             <p className="mt-6 text-xl max-w-md">スマートフォンでQRコードを読み取り、Discord認証を完了してください。</p>
             <QrTimer />
-            <p className="text-sm text-gray-500 mt-4">※QR読み取り後、この画面は自動的に戻ります</p>
+            <p className="text-sm text-gray-500 mt-4">※登録完了後、この画面は自動的に戻ります</p>
           </div>
         );
        case 'input':
         return (
             <div className="text-center flex flex-col items-center">
-                <p className="text-2xl text-gray-400 mb-4">入力中...</p>
+                <p className="text-2xl text-gray-400 mb-4">{message || "入力中..."}</p>
                 <p className="text-4xl font-mono bg-gray-800 px-4 py-2 rounded-lg">{inputValue}</p>
                 <p className="text-lg text-gray-500 mt-4">そのまま入力を続けてEnterを押してください</p>
             </div>
@@ -263,14 +272,14 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
   };
 
   return (
-    <div className="w-[1024px] h-[768px] bg-gray-900 border-4 border-gray-700 rounded-lg p-8 shadow-2xl relative flex items-center justify-center">
+    <div className="w-[1024px] h-[768px] bg-gray-900 border-4 border-gray-700 rounded-lg p-8 shadow-2xl relative flex items-center justify-center" onClick={() => inputRef.current?.focus()}>
        <form onSubmit={handleFormSubmit}>
         <input
           ref={inputRef}
           type="text"
           value={inputValue}
           onChange={handleInputChange}
-          onBlur={() => inputRef.current?.focus()}
+          onBlur={(e) => { if(kioskState !== 'qr') e.target.focus()}}
           autoFocus
           className="opacity-0 absolute w-0 h-0"
         />

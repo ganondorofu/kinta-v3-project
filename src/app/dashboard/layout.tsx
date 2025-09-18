@@ -1,3 +1,4 @@
+import { signOut } from "@/app/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import {
@@ -9,8 +10,6 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
-  SidebarTrigger,
-  SidebarInset,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -18,17 +17,21 @@ import { Icons } from "@/components/icons";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
+import { usePathname } from "next/navigation";
+import DashboardNav from "./_components/DashboardNav";
 
 async function UserProfile({ user }: { user: any }) {
-  const initials = user.user_metadata.full_name?.split(' ').map((n: string) => n[0]).join('') || 'U';
+  const { data: profile } = await createSupabaseServerClient().from('users').select('display_name').eq('id', user.id).single();
+  const initials = profile?.display_name?.charAt(0).toUpperCase() || 'U';
+  
   return (
     <div className="flex items-center gap-3">
         <Avatar>
-            <AvatarImage src={user.user_metadata.avatar_url} alt={user.user_metadata.full_name} />
+            <AvatarImage src={user.user_metadata.avatar_url} alt={profile?.display_name} />
             <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-            <span className="font-semibold text-sm">{user.user_metadata.full_name}</span>
+            <span className="font-semibold text-sm">{profile?.display_name}</span>
             <span className="text-xs text-muted-foreground">{user.email}</span>
         </div>
     </div>
@@ -45,20 +48,7 @@ function MainSidebar({ user, isAdmin }: { user: any, isAdmin: boolean }) {
         </div>
       </SidebarHeader>
       <SidebarContent className="p-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive>
-              <Link href="/dashboard"><Icons.Home /> ダッシュボード</Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {isAdmin && (
-            <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                    <Link href="/admin"><Icons.Settings /> 管理者設定</Link>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-        </SidebarMenu>
+        <DashboardNav isAdmin={isAdmin} />
       </SidebarContent>
       <SidebarFooter>
         <UserProfile user={user} />
@@ -82,7 +72,7 @@ function MobileHeader({ user, isAdmin }: { user: any, isAdmin: boolean }) {
                 </SheetContent>
             </Sheet>
             <div className="ml-auto">
-              <form action="/auth/signout" method="post">
+              <form action={signOut}>
                 <Button variant="outline" size="icon" type="submit"><Icons.LogOut /></Button>
               </form>
             </div>
