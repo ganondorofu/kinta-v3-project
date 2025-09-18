@@ -1,9 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { Database } from '@/lib/types';
-import dynamic from 'next/dynamic';
-
-const KioskClient = dynamic(() => import('@/components/kiosk/KioskClient'), { ssr: false });
-
+import KioskPageClient from '@/components/kiosk/KioskPageClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,9 +32,5 @@ async function getInitialData() {
 export default async function KioskPage() {
   const { announcement, teams } = await getInitialData();
 
-  return (
-    <div className="h-screen w-screen bg-gray-900 text-white flex items-center justify-center">
-      <KioskClient initialAnnouncement={announcement} teams={teams} />
-    </div>
-  );
+  return <KioskPageClient initialAnnouncement={announcement} teams={teams} />;
 }
