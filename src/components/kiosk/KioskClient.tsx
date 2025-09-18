@@ -301,5 +301,3 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     </div>
   );
 }
-
-    
