@@ -302,20 +302,22 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
   const AUTO_RESET_DELAY = 5000;
 
   return (
-    <div className="w-[1024px] h-[768px] bg-gray-900 border-4 border-gray-700 rounded-lg p-8 shadow-2xl relative flex items-center justify-center" onClick={() => inputRef.current?.focus()}>
-       <form onSubmit={handleFormSubmit}>
-        <input
-          ref={inputRef}
-          type="text"
-          value={inputValue}
-          onChange={handleInputChange}
-          onBlur={(e) => { if(kioskState !== 'qr' && kioskState !== 'processing') e.target.focus()}}
-          autoFocus
-          className="opacity-0 absolute w-0 h-0"
-        />
-      </form>
-      <div className="w-full h-full flex flex-col items-center justify-center">
-        {renderState()}
+    <div className="w-full h-full bg-gray-900 text-white flex items-center justify-center">
+      <div className="w-[1024px] h-[768px] bg-gray-900 border-4 border-gray-700 rounded-lg p-8 shadow-2xl relative flex items-center justify-center" onClick={() => inputRef.current?.focus()}>
+        <form onSubmit={handleFormSubmit}>
+          <input
+            ref={inputRef}
+            type="text"
+            value={inputValue}
+            onChange={handleInputChange}
+            onBlur={(e) => { if(kioskState !== 'qr' && kioskState !== 'processing') e.target.focus()}}
+            autoFocus
+            className="opacity-0 absolute w-0 h-0"
+          />
+        </form>
+        <div className="w-full h-full flex flex-col items-center justify-center">
+          {renderState()}
+        </div>
       </div>
     </div>
   );
