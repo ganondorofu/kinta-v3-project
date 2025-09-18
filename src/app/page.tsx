@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 type Announcement = Database['public']['Tables']['announcements']['Row'];
 
 async function getInitialData() {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseServerClient();
   const { data: announcement, error } = await supabase
     .from('announcements')
     .select('*')

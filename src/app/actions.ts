@@ -8,7 +8,7 @@ import { cookies } from 'next/headers';
 type UserWithTeam = Tables<'users'> & { teams: Tables<'teams'> | null };
 
 export async function recordAttendance(cardId: string): Promise<{ success: boolean; message: string; user: UserWithTeam | null; type: 'in' | 'out' | null; anomalyReason?: string }> {
-  const supabase = await createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient();
 
   const { data: user, error: userError } = await supabase
     .from('users')
@@ -49,7 +49,7 @@ export async function recordAttendance(cardId: string): Promise<{ success: boole
 
 
 export async function createTempRegistration(cardId: string): Promise<{ success: boolean; token?: string; message: string }> {
-  const supabase = await createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient();
   const token = `qr_${crypto.randomUUID()}`;
   const expires_at = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
@@ -74,7 +74,7 @@ export async function createTempRegistration(cardId: string): Promise<{ success:
 }
 
 export async function getTempRegistration(token: string) {
-    const supabase = await createSupabaseServerClient();
+    const supabase = createSupabaseServerClient();
     const { data, error } = await supabase
         .from('temp_registrations')
         .select('*')
@@ -84,7 +84,7 @@ export async function getTempRegistration(token: string) {
 
     // Mark as accessed
     if (!data.accessed_at) {
-        const admin = await createSupabaseAdminClient();
+        const admin = createSupabaseAdminClient();
         await admin.from('temp_registrations').update({ accessed_at: new Date().toISOString() }).eq('id', data.id);
     }
 
@@ -95,8 +95,8 @@ export async function completeRegistration(
   token: string,
   formData: { displayName: string; generation: number; teamId: number }
 ): Promise<{ success: boolean; message: string }> {
-  const supabase = await createSupabaseServerClient();
-  const adminSupabase = await createSupabaseAdminClient();
+  const supabase = createSupabaseServerClient();
+  const adminSupabase = createSupabaseAdminClient();
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !user.user_metadata.provider_id) {
@@ -150,7 +150,7 @@ export async function completeRegistration(
 }
 
 export async function signInWithDiscord() {
-    const supabase = await createSupabaseServerClient();
+    const supabase = createSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'discord',
         options: {
@@ -164,14 +164,14 @@ export async function signInWithDiscord() {
 
 export async function signOut() {
     const cookieStore = cookies();
-    const supabase = await createSupabaseServerClient();
+    const supabase = createSupabaseServerClient();
     await supabase.auth.signOut();
     revalidatePath('/', 'layout');
     return;
 }
 
 export async function getMonthlyAttendance(userId: string, month: Date) {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseServerClient();
   const { startOfMonth, endOfMonth } = {
     startOfMonth: new Date(month.getFullYear(), month.getMonth(), 1),
     endOfMonth: new Date(month.getFullYear(), month.getMonth() + 1, 0)
@@ -205,17 +205,17 @@ export async function getMonthlyAttendance(userId: string, month: Date) {
 
 // Admin actions
 export async function getAllUsers() {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     return supabase.from('users').select('*, teams(id, name)');
 }
 
 export async function getAllTeams() {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     return supabase.from('teams').select('*');
 }
 
 export async function updateUser(userId: string, data: TablesUpdate<'users'>) {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     const { error } = await supabase.from('users').update(data).eq('id', userId);
     if(error) return { success: false, message: error.message };
     revalidatePath('/admin');
@@ -223,12 +223,12 @@ export async function updateUser(userId: string, data: TablesUpdate<'users'>) {
 }
 
 export async function getAllAnnouncements() {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     return supabase.from('announcements').select('*, users(display_name)').order('created_at', { ascending: false });
 }
 
 export async function createAnnouncement(data: TablesInsert<'announcements'>) {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     const { error } = await supabase.from('announcements').insert(data);
     if(error) return { success: false, message: error.message };
     revalidatePath('/admin');
@@ -236,7 +236,7 @@ export async function createAnnouncement(data: TablesInsert<'announcements'>) {
 }
 
 export async function updateAnnouncement(id: string, data: TablesUpdate<'announcements'>) {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     if(data.is_current) {
         await supabase.from('announcements').update({ is_current: false }).eq('is_current', true);
     }
@@ -248,7 +248,7 @@ export async function updateAnnouncement(id: string, data: TablesUpdate<'announc
 }
 
 export async function deleteAnnouncement(id: string) {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     const { error } = await supabase.from('announcements').update({ is_active: false }).eq('id', id);
     if(error) return { success: false, message: error.message };
     revalidatePath('/admin');
@@ -256,6 +256,6 @@ export async function deleteAnnouncement(id: string) {
 }
 
 export async function logUserEdit(logData: TablesInsert<'user_edit_logs'>) {
-    const supabase = await createSupabaseAdminClient();
+    const supabase = createSupabaseAdminClient();
     await supabase.from('user_edit_logs').insert(logData);
 }

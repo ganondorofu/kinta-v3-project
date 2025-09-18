@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
+import { getAllTeams } from '@/app/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,9 +84,9 @@ export default async function RegisterPage({ params }: { params: { token: string
     );
   }
   
-  const { data: teams } = await (await createSupabaseServerClient()).from('teams').select('*');
+  const { data: teams } = await getAllTeams();
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if(user) {
