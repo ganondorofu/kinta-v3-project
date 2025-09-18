@@ -1,7 +1,6 @@
 'use server';
 
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server';
-import { flagAnomalousActivity, FlagAnomalousActivityInput } from '@/ai/flows/flag-anomalous-activity';
 import { Database, Tables, TablesInsert } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
@@ -39,40 +38,11 @@ export async function recordAttendance(cardId: string): Promise<{ success: boole
     return { success: false, message: '打刻処理中にエラーが発生しました。', user, type: null };
   }
   
-  // AI Anomaly Detection
-  let anomalyReason: string | undefined = undefined;
-  try {
-    const { data: recentActivity, error: activityError } = await supabase
-      .from('attendances')
-      .select('activityType:type, timestamp')
-      .eq('user_id', user.id)
-      .order('timestamp', { ascending: false })
-      .limit(10);
-  
-    if (activityError) throw activityError;
-
-    const aiInput: FlagAnomalousActivityInput = {
-      userId: user.id,
-      activityType: attendanceType,
-      timestamp: new Date().toISOString(),
-      recentActivity: recentActivity || [],
-    };
-
-    const result = await flagAnomalousActivity(aiInput);
-    if(result.isAnomalous) {
-      console.log(`Anomalous activity detected for user ${user.display_name}: ${result.reason}`);
-      anomalyReason = result.reason;
-    }
-  } catch (e) {
-    console.error("Error during AI anomaly detection:", e);
-  }
-
   return { 
     success: true, 
     message: attendanceType === 'in' ? '出勤しました' : '退勤しました',
     user,
     type: attendanceType,
-    anomalyReason
   };
 }
 
