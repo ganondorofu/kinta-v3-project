@@ -243,7 +243,7 @@ export async function updateAnnouncement(id: string, data: TablesUpdate<'announc
     const { error } = await supabase.from('announcements').update(data).eq('id', id);
     if(error) return { success: false, message: error.message };
     revalidatePath('/admin');
-    revalidatePath('/');
+    revalidatePath('/kiosk');
     return { success: true, message: 'お知らせを更新しました。'};
 }
 
