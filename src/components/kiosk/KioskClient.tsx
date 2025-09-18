@@ -9,10 +9,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, CheckCircle2, XCircle, UserPlus, QrCode, Wifi, WifiOff } from 'lucide-react';
 import Image from 'next/image';
 
-type KioskState = 'idle' | 'input' | 'success' | 'error' | 'register' | 'qr';
+type KioskState = 'idle' | 'input' | 'success' | 'error' | 'register' | 'qr' | 'processing';
 type Announcement = Database['public']['Tables']['announcements']['Row'] | null;
 type Team = Database['public']['Tables']['teams']['Row'];
-type UserWithTeam = Database['public']['Tables']['users']['Row'] & { teams: Team | null };
 
 const FADE_DURATION = 0.5;
 const AUTO_RESET_DELAY = 5000; // 5 seconds
@@ -29,7 +28,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
   const inputRef = useRef<HTMLInputElement>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
-
+  
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const resetToIdle = useCallback(() => {
@@ -52,7 +51,9 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     if (kioskState === 'idle') {
       inputRef.current?.focus();
     }
-
+  }, [kioskState]);
+  
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Allow input if a form element is focused
       if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
@@ -70,7 +71,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         setKioskState('register');
         setMessage('新規カード登録');
         setSubMessage('登録したいカードをタッチしてください');
-      } else if (kioskState === 'idle' || kioskState === 'register' || kioskState === 'input') {
+      } else if (kioskState === 'idle' || kioskState === 'register') {
         inputRef.current?.focus();
       }
     };
@@ -133,19 +134,20 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!inputValue.trim() || !['idle', 'input', 'register'].includes(kioskState)) {
+    if (!inputValue.trim() || kioskState === 'processing' || kioskState === 'success' || kioskState === 'error' || kioskState === 'qr') {
       setInputValue('');
       return;
     }
 
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    
+    setKioskState('processing');
 
     const currentKioskState = kioskState;
-    const currentMessage = message;
     const currentInputValue = inputValue;
     setInputValue(''); 
 
-    if (currentKioskState === 'register' || (currentKioskState === 'input' && currentMessage === '新規カード登録')) {
+    if (currentKioskState === 'register' || (currentKioskState === 'input' && message === '新規カード登録')) {
       const result = await createTempRegistration(currentInputValue);
       if (result.success && result.token) {
         setQrToken(result.token);
@@ -242,6 +244,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
             <p className="text-sm text-gray-500 mt-4">※登録完了後、この画面は自動的に戻ります</p>
           </div>
         );
+      case 'processing':
        case 'input':
         return (
             <div className="text-center flex flex-col items-center">
