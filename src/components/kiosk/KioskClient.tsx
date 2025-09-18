@@ -48,23 +48,21 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
   }, [resetToIdle]);
 
   useEffect(() => {
-    // Focus invisible input on mount
-    inputRef.current?.focus();
-    
-    // Online/Offline status
-    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
-    window.addEventListener('online', updateOnlineStatus);
-    window.addEventListener('offline', updateOnlineStatus);
-    updateOnlineStatus();
+    // Focus invisible input on mount and when returning to idle
+    if (kioskState === 'idle') {
+      inputRef.current?.focus();
+    }
 
-    // Keydown listener
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Allow input if a form element is focused
       if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
         if (e.key === 'Escape') {
           (document.activeElement as HTMLElement).blur();
         }
         return;
       }
+
+      // Global keyboard shortcuts
       if (e.key === 'Escape') {
         resetToIdle();
       } else if (e.key === '/' && kioskState === 'idle') {
@@ -76,13 +74,22 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         inputRef.current?.focus();
       }
     };
+    
     window.addEventListener('keydown', handleKeyDown);
+    
+    // Online/Offline status
+    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('online', updateOnlineStatus);
       window.removeEventListener('offline', updateOnlineStatus);
-      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      if (resetTimerRef.current) {
+        clearTimeout(resetTimerRef.current);
+      }
     };
   }, [kioskState, resetToIdle]);
   
@@ -126,8 +133,10 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
-    if (kioskState !== 'idle' && kioskState !== 'input' && kioskState !== 'register') return;
+    if (!inputValue.trim() || !['idle', 'input', 'register'].includes(kioskState)) {
+      setInputValue('');
+      return;
+    }
 
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
 
