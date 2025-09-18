@@ -38,7 +38,9 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     setMessage('');
     setSubMessage('');
     setQrToken(null);
-    inputRef.current?.focus();
+    if(document.activeElement !== inputRef.current) {
+        inputRef.current?.focus();
+    }
   }, []);
 
   const startResetTimer = useCallback(() => {
@@ -47,39 +49,36 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
   }, [resetToIdle]);
 
   useEffect(() => {
-    // Focus invisible input on mount and when returning to idle
-    if (kioskState === 'idle') {
+    if (kioskState === 'idle' || kioskState === 'register' || kioskState === 'error') {
       inputRef.current?.focus();
     }
   }, [kioskState]);
   
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Allow input if a form element is focused
-      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') {
+      if (document.activeElement?.tagName === 'INPUT' && document.activeElement !== inputRef.current) {
         if (e.key === 'Escape') {
           (document.activeElement as HTMLElement).blur();
         }
         return;
       }
 
-      // Global keyboard shortcuts
       if (e.key === 'Escape') {
         resetToIdle();
-      } else if (e.key === '/' && kioskState === 'idle') {
+      } else if (e.key === '/') {
         e.preventDefault();
         setKioskState('register');
         setMessage('新規カード登録');
         setSubMessage('登録したいカードをタッチしてください');
-      } else if (kioskState === 'idle' || kioskState === 'register') {
+        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      } else {
         inputRef.current?.focus();
       }
     };
     
     window.addEventListener('keydown', handleKeyDown);
     
-    // Online/Offline status
-    const updateOnlineStatus = () => setIsOnline(navigator.onLine);
+    const updateOnlineStatus = () => setIsOnline(typeof navigator !== 'undefined' && navigator.onLine);
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
     updateOnlineStatus();
@@ -92,9 +91,8 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
         clearTimeout(resetTimerRef.current);
       }
     };
-  }, [kioskState, resetToIdle]);
+  }, [resetToIdle]);
   
-  // Supabase Realtime Subscriptions
   useEffect(() => {
     const qrChannel = supabase
       .channel('kiosk-qr-channel')
@@ -127,14 +125,15 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setInputValue(e.target.value);
-    if(kioskState === 'idle' || kioskState === 'input' || kioskState === 'register') {
+    if(kioskState === 'idle' || kioskState === 'input' || kioskState === 'register' || kioskState === 'error') {
+        if(resetTimerRef.current) clearTimeout(resetTimerRef.current);
         setKioskState('input');
     }
   };
 
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!inputValue.trim() || kioskState === 'processing' || kioskState === 'success' || kioskState === 'error' || kioskState === 'qr') {
+    if (!inputValue.trim() || kioskState === 'processing' || kioskState === 'success' || kioskState === 'qr') {
       setInputValue('');
       return;
     }
@@ -147,7 +146,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
     const currentInputValue = inputValue;
     setInputValue(''); 
 
-    if (currentKioskState === 'register' || (currentKioskState === 'input' && message === '新規カード登録')) {
+    if (currentKioskState === 'register' || currentKioskState === 'input' && (message === '新規カード登録' || subMessage.includes('登録するには'))) {
       const result = await createTempRegistration(currentInputValue);
       if (result.success && result.token) {
         setQrToken(result.token);
@@ -156,6 +155,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
       } else {
         setKioskState('error');
         setMessage(result.message);
+        setSubMessage('');
         startResetTimer();
       }
     } else {
@@ -300,7 +300,7 @@ export default function KioskClient({ initialAnnouncement, teams }: { initialAnn
           type="text"
           value={inputValue}
           onChange={handleInputChange}
-          onBlur={(e) => { if(kioskState !== 'qr') e.target.focus()}}
+          onBlur={(e) => { if(kioskState !== 'qr' && kioskState !== 'processing') e.target.focus()}}
           autoFocus
           className="opacity-0 absolute w-0 h-0"
         />
