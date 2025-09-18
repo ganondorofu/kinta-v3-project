@@ -17,6 +17,8 @@ interface KioskContainerProps {
   teams: Team[];
 }
 
+const AUTO_RESET_DELAY = 5000;
+
 export default function KioskContainer({ initialAnnouncement, teams }: KioskContainerProps) {
   const [kioskState, setKioskState] = useState<KioskState>('idle');
   const [message, setMessage] = useState('');
@@ -33,40 +35,43 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
 
   const resetToIdle = useCallback(() => {
-    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
     setKioskState('idle');
     setInputValue('');
     setMessage('');
     setSubMessage('');
     setQrToken(null);
-    if(document.activeElement !== inputRef.current) {
-        inputRef.current?.focus();
-    }
+    inputRef.current?.focus();
   }, []);
 
-  const startResetTimer = useCallback(() => {
-    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
-    resetTimerRef.current = setTimeout(resetToIdle, AUTO_RESET_DELAY);
-  }, [resetToIdle]);
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   useEffect(() => {
-    if (kioskState === 'idle' || kioskState === 'register' || kioskState === 'error') {
+    // Focus input on idle state
+    if (kioskState === 'idle') {
       inputRef.current?.focus();
     }
-  }, [kioskState]);
+
+    // Auto-reset timer for success and error states
+    if (kioskState === 'success' || kioskState === 'error') {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(resetToIdle, AUTO_RESET_DELAY);
+    } else {
+       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    }
+    
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    }
+
+  }, [kioskState, resetToIdle]);
   
    useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // どこか他の入力欄にフォーカスがある場合は何もしない (将来の実装向け)
       if (document.activeElement?.tagName === 'INPUT' && document.activeElement !== inputRef.current) {
-        if (e.key === 'Escape') {
-          (document.activeElement as HTMLElement).blur(); // フォーカスを外す
-        }
+        if (e.key === 'Escape') (document.activeElement as HTMLElement).blur();
         return;
       }
       
-      // 処理中は入力を無視
-      if (kioskState === 'processing' || kioskState === 'success' || kioskState === 'qr') return;
+      if (kioskState === 'processing' || kioskState === 'success') return;
 
       if (e.key === 'Escape') {
         resetToIdle();
@@ -75,30 +80,21 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
         setKioskState('register');
         setMessage('新規カード登録');
         setSubMessage('登録したいカードをタッチしてください');
-        if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       } else {
-        // キーボードからの入力を受け付けるためにinputにフォーカスする
         inputRef.current?.focus();
       }
     };
     
     window.addEventListener('keydown', handleKeyDown);
-    
-    // クリーンアップ
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      if (resetTimerRef.current) {
-        clearTimeout(resetTimerRef.current);
-      }
-    };
-  }, [resetToIdle, kioskState]);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [kioskState, resetToIdle]);
   
   useEffect(() => {
     const updateOnlineStatus = () => setIsOnline(typeof navigator !== 'undefined' && navigator.onLine);
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
     updateOnlineStatus();
-
+    
     const qrChannel = supabase
       .channel('kiosk-qr-channel')
       .on(
@@ -131,25 +127,23 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
   }, [supabase, qrToken, kioskState, resetToIdle]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value);
-    if(kioskState === 'idle' || kioskState === 'input' || kioskState === 'register' || kioskState === 'error') {
-        if(resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    const newInputValue = e.target.value;
+    setInputValue(newInputValue);
+    if(newInputValue.trim() !== '' && (kioskState === 'idle' || kioskState === 'input' || kioskState === 'register' || kioskState === 'error')) {
         setKioskState('input');
     }
   };
 
   const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!inputValue.trim() || !['idle', 'input', 'register', 'error'].includes(kioskState)) {
+    if (!inputValue.trim() || kioskState === 'processing' || kioskState === 'success' || kioskState === 'qr') {
       setInputValue('');
       return;
     }
-
-    if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
     
     setKioskState('processing');
 
-    const currentKioskState = kioskState;
+    const currentKioskState = kioskState; // Use the state at the moment of submission
     const currentInputValue = inputValue;
     setInputValue(''); 
 
@@ -163,7 +157,6 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
         setKioskState('error');
         setMessage(result.message);
         setSubMessage('');
-        startResetTimer();
       }
     } else {
       const result = await recordAttendance(currentInputValue);
@@ -172,12 +165,10 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
         const teamName = teams.find(t => t.id === result.user.team_id)?.name || '未設定';
         setMessage(`${result.user.display_name} (${teamName}・${result.user.generation}期生)`);
         setSubMessage(result.message);
-        startResetTimer();
       } else {
         setKioskState('error');
         setMessage(result.message);
         setSubMessage('登録するには「/」キーを押してください');
-        startResetTimer();
       }
     }
   };
@@ -252,10 +243,16 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
           </div>
         );
       case 'processing':
+         return (
+             <div className="text-center flex flex-col items-center">
+                 <p className="text-4xl text-gray-400">処理中...</p>
+             </div>
+         )
       case 'input':
+        const displayMessage = kioskState === 'register' ? '新規カード登録' : '入力中...';
         return (
             <div className="text-center flex flex-col items-center">
-                <p className="text-2xl text-gray-400 mb-4">{message || "入力中..."}</p>
+                <p className="text-2xl text-gray-400 mb-4">{displayMessage}</p>
                 <p className="text-4xl font-mono bg-gray-800 px-4 py-2 rounded-lg">{inputValue}</p>
                 <p className="text-lg text-gray-500 mt-4">そのまま入力を続けてEnterを押してください</p>
             </div>
@@ -298,8 +295,6 @@ export default function KioskContainer({ initialAnnouncement, teams }: KioskCont
         );
     }
   };
-
-  const AUTO_RESET_DELAY = 5000;
 
   return (
     <div className="w-full h-full bg-gray-900 text-white flex items-center justify-center">
